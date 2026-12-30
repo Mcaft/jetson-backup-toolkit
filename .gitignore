@@ -1,0 +1,24 @@
+# Large binary images and archives (never commit to Git)
+*.img
+*.img.raw
+*.raw
+*.zst
+*.tar.zst
+*.tar.gz
+*.tar.bz2
+*.tbz2
+*.zip
+*.iso
+
+# NVIDIA BSP / backup output directories
+Linux_for_Tegra/
+images/
+initrdlog/
+*.log
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*~
