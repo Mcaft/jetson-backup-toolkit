@@ -55,8 +55,9 @@ usage() {
   --board <NAME>         板级配置名（默认: ${BOARD}）
   --device <DEV>         目标外置磁盘名（默认: ${STORAGE_DEV}）
   --root-part <PART>     目标根分区名（默认: ${ROOT_PART}）
-  --archive <FILE>       黄金根文件系统压缩包路径（默认: <L4T_DIR>/tools/backup_restore/images/nvme0n1p1.tar.zst）
-                         注意：必须位于本机 ext4 等支持 NFS 导出的文件系统上
+  --archive <FILE>       显式指定黄金根文件系统压缩包路径（省略时自动查找
+                         <L4T_DIR>/tools/backup_restore/images/nvme0n1p1.tar.zst 或全盘 *.tar.zst）
+                         注意：建议位于本机 ext4 等支持 NFS 导出的文件系统上
   --skip-initrd          目标机已处于 initrd（fc00:1:1::2 可连通）时跳过加载 initrd 步骤
   --no-reboot            灌装完成后不自动重启目标机，便于人工检查
   -h, --help             显示帮助信息
@@ -197,10 +198,6 @@ fi
 
 l4t_auto_select "tools/kernel_flash/l4t_initrd_flash.sh" "${TARGET_RELEASE}" 4 "${SEARCH_ROOTS[@]}"
 
-if [ -z "${ROOTFS_ARCHIVE}" ]; then
-  ROOTFS_ARCHIVE="${L4T_DIR}/tools/backup_restore/images/${ROOT_PART}.tar.zst"
-fi
-
 if [ "${ACTION}" = "flash-base" ]; then
   check_recovery_usb
   prepare_host
@@ -212,15 +209,12 @@ if [ "${ACTION}" = "flash-base" ]; then
     -p "--no-systemimg -c bootloader/generic/cfg/flash_t234_qspi.xml" \
     --showlogs --network usb0 "${BOARD}" internal
   log_info "第 1 步完成！请再次将目标机进入 Force Recovery 模式，然后运行："
-  log_info "  sudo ${SCRIPT_NAME} restore-rootfs --l4t-dir \"${L4T_DIR}\""
+  log_info "  sudo ${SCRIPT_NAME} restore-rootfs"
   exit 0
 fi
 
 # ACTION == restore-rootfs
-if [ ! -f "${ROOTFS_ARCHIVE}" ]; then
-  log_err "未找到黄金根文件系统压缩包: ${ROOTFS_ARCHIVE}"
-  exit 1
-fi
+l4t_auto_select_archive "${L4T_DIR}" "${ROOT_PART}" 4 "${SEARCH_ROOTS[@]}"
 
 if ! command -v sshpass >/dev/null 2>&1; then
   log_err "缺少依赖 sshpass，请先运行: sudo apt-get install -y sshpass"
@@ -229,6 +223,7 @@ fi
 
 ARCHIVE_DIR="$(cd "$(dirname "${ROOTFS_ARCHIVE}")" && pwd)"
 ARCHIVE_FILE="$(basename "${ROOTFS_ARCHIVE}")"
+l4t_warn_if_non_nfs_fs "${ARCHIVE_DIR}"
 
 prepare_host
 

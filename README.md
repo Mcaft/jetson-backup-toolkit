@@ -67,11 +67,11 @@ sudo ./scripts/jetson_prepare_bsp.sh --release 36.5.0 --dest ~/nvidia/L4T_R36.5.
 让源 Jetson 进入 **Force Recovery 恢复模式**（断电 → 短接 `FC REC` 与 `GND` 或按住 `RECOVERY` 键 → 上电 2 秒后松开，`lsusb` 看到 `0955:7323` / `0955:7423` / `0955:7e19`）：
 
 ```bash
-sudo ./scripts/jetson_backup.sh backup \
-  --l4t-dir ~/nvidia/L4T_R36.5.0/Linux_for_Tegra \
-  --board jetson-orin-nano-devkit \
-  --device nvme0n1
+# 自动查找 Linux_for_Tegra（默认板型 jetson-orin-nano-devkit，设备 nvme0n1）
+sudo ./scripts/jetson_backup.sh backup
 ```
+
+> 如需显式指定，可追加 `--l4t-dir <路径>`、`--board <板型>`、`--device <设备>`、`--release <版本>`。
 
 备份产物保存在 `<L4T_DIR>/tools/backup_restore/images/`，其中 **`nvme0n1p1.tar.zst`** 即为可用于跨机型复用的完整根文件系统母包。
 
@@ -84,28 +84,22 @@ sudo ./scripts/jetson_backup.sh backup \
 目标机进入恢复模式后直接一键还原：
 
 ```bash
-sudo ./scripts/jetson_backup.sh restore \
-  --l4t-dir ~/nvidia/L4T_R36.5.0/Linux_for_Tegra \
-  --board jetson-orin-nano-devkit \
-  --device nvme0n1
+sudo ./scripts/jetson_backup.sh restore
 ```
 
 #### 情况 B：跨机型 / 跨容量迁移（例如 Orin NX 16GB 512G → Orin NX 8GB 256G）
 
-分两步执行，**不在宿主机解压根文件系统，不额外占用几十 GB 宿主机空间**：
+分两步执行，**`--l4t-dir` 与 `--archive` 均会自动查找**，且不在宿主机解压根文件系统、不额外占用几十 GB 宿主机空间：
 
 ```bash
 # 第 1 步：目标机进入恢复模式，刷入匹配当前模组的官方 QSPI 引导与新硬盘分区表
-sudo ./scripts/jetson_cross_restore.sh flash-base \
-  --l4t-dir ~/nvidia/L4T_R36.5.0/Linux_for_Tegra \
-  --board jetson-orin-nano-devkit
+sudo ./scripts/jetson_cross_restore.sh flash-base
 
-# 第 2 步：目标机再次进入恢复模式，流式灌入黄金母包并自动修正 PARTUUID、EFI UUID 与 nvpmodel
-sudo ./scripts/jetson_cross_restore.sh restore-rootfs \
-  --l4t-dir ~/nvidia/L4T_R36.5.0/Linux_for_Tegra \
-  --board jetson-orin-nano-devkit \
-  --archive ~/nvidia/L4T_R36.5.0/Linux_for_Tegra/tools/backup_restore/images/nvme0n1p1.tar.zst
+# 第 2 步：目标机再次进入恢复模式，自动定位 nvme0n1p1.tar.zst（或任意 *.tar.zst）并流式灌装
+sudo ./scripts/jetson_cross_restore.sh restore-rootfs
 ```
+
+> 如本机存在多个 `Linux_for_Tegra` 或多个 `*.tar.zst` 母包，脚本会列出编号供交互选择，也可通过 `--l4t-dir` / `--archive` / `--release` / `--search-root` 手动指定。
 
 脚本会自动完成以下适配：
 - 读取目标机新生成的根分区 `PARTUUID`，更新 `/boot/extlinux/extlinux.conf`（保留源机自定义内核启动参数如 `isolcpus`、`pci=pcie_bus_perf` 等）。

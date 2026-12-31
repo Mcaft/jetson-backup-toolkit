@@ -115,19 +115,18 @@ sudo systemctl start udisks2.service
 
 当目标机与源机**模组型号不同**（例如 SKU `0000` 16GB vs `0001` 8GB）或**目标盘更小**（例如 512 GB → 256 GB）时，不要修改 `nvpartitionmap.txt` 强行刷入 `QSPI0.img`（会导致无法开机），应采用**两步流式灌装法**：
 
-1. **第 1 步（刷目标机专属底层）**：使用官方 `l4t_initrd_flash.sh` 给目标机刷入同版本原版 QSPI 引导与新硬盘分区表：
+1. **第 1 步（刷目标机专属底层）**：使用官方 `l4t_initrd_flash.sh` 给目标机刷入同版本原版 QSPI 引导与新硬盘分区表（自动查找 `Linux_for_Tegra`）：
    ```bash
-   sudo ./scripts/jetson_cross_restore.sh flash-base --l4t-dir /path/to/Linux_for_Tegra
+   sudo ./scripts/jetson_cross_restore.sh flash-base
    ```
-2. **第 2 步（流式灌入黄金母包并自动修正配置）**：目标机再次进入恢复模式后，将备份产出的 `nvme0n1p1.tar.zst` 通过 initrd + NFS 直接流式解压到目标机 `/dev/nvme0n1p1`，同时自动完成：
+2. **第 2 步（流式灌入黄金母包并自动修正配置）**：目标机再次进入恢复模式后，脚本会自动查找 `Linux_for_Tegra` 与 `nvme0n1p1.tar.zst`（或全盘 `*.tar.zst`），通过 initrd + NFS 直接流式解压到目标机 `/dev/nvme0n1p1`，同时自动完成：
    - 更新 `/boot/extlinux/extlinux.conf` 中的 `root=PARTUUID`（保留自定义启动参数）；
    - 更新 `/etc/fstab` 中的 `/boot/efi` 分区 `UUID`；
    - 按目标机 `/etc/board_spec.txt` 自动切换 `/etc/nvpmodel.conf`。
    ```bash
-   sudo ./scripts/jetson_cross_restore.sh restore-rootfs \
-     --l4t-dir /path/to/Linux_for_Tegra \
-     --archive /path/to/images/nvme0n1p1.tar.zst
+   sudo ./scripts/jetson_cross_restore.sh restore-rootfs
    ```
+   *(若需手动覆盖路径，可追加 `--l4t-dir <路径>` 或 `--archive <母包路径>`。)*
 
 ---
 
