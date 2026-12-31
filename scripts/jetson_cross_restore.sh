@@ -244,6 +244,8 @@ log_info "连接目标机 ${TARGET_IP} 执行流式灌装与配置修正..."
 sshpass -p root ssh \
   -o StrictHostKeyChecking=no \
   -o UserKnownHostsFile=/dev/null \
+  -o ServerAliveInterval=15 \
+  -o ServerAliveCountMax=3 \
   -o ConnectTimeout=15 \
   "root@${TARGET_IP}" \
   "STORAGE_DEV='${STORAGE_DEV}' ROOT_PART='${ROOT_PART}' HOST_IP='${HOST_IP}' ARCHIVE_DIR='${ARCHIVE_DIR}' ARCHIVE_FILE='${ARCHIVE_FILE}' NO_REBOOT='${NO_REBOOT}' bash -se" <<'EOF'
@@ -322,8 +324,9 @@ umount /mnt
 if [ "${NO_REBOOT}" -eq 1 ]; then
   echo "=== 灌装完成（--no-reboot 已启用，请手动重启目标机） ==="
 else
-  echo "=== 灌装完成，正在重启目标机 ==="
-  reboot
+  echo "=== 灌装完成，已触发目标机后台重启（1 秒后复位；如载板未自动重启可手动断电重开） ==="
+  nohup sh -c 'sleep 1; reboot -f || reboot' </dev/null >/dev/null 2>&1 &
+  exit 0
 fi
 EOF
 
