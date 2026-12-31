@@ -22,7 +22,10 @@
 ### 1. 宿主机环境要求
 - **系统**：物理机 **Ubuntu 20.04 / 22.04**（不建议使用虚拟机，USB 长时间传输中途重连极易掉线失败）。
 - **剩余空间**：宿主机至少预留 `Linux_for_Tegra`（约 7～14 GB）+ 备份镜像（ext4 经 `zstd` 压缩后通常为实际已用空间的 40%～60%）的空间。
-- **BSP 目录**：准备与源 Jetson 系统版本**完全一致**的 `Linux_for_Tegra` 目录，路径必须为**纯英文无空格**且位于 **`ext4`** 分区（可用 `scripts/jetson_prepare_bsp.sh` 自动下载配置）。
+- **BSP 目录**：准备与源 Jetson 系统版本**完全一致**的 `Linux_for_Tegra` 目录，路径必须为**纯英文无空格**且位于 **`ext4`** 分区。
+  - 可先运行 `./scripts/jetson_find_l4t.sh` 自动查找本机及 `/mnt`、`/media` 挂载盘中已有的 `Linux_for_Tegra`（显示版本、rootfs 与备份状态）；
+  - 若尚未下载，可用 `sudo ./scripts/jetson_prepare_bsp.sh --release <版本号>` 自动下载配置；
+  - `scripts/jetson_backup.sh` 与 `scripts/jetson_cross_restore.sh` 省略 `--l4t-dir` 时也会自动查找定位。
 - **USB 数据线**：确保使用支持**数据传输**的 USB 线，建议直连宿主机主板后端 USB 口，避免经过 USB Hub。
 
 ### 2. 查看源机型号与 L4T 版本

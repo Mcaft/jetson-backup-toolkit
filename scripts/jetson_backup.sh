@@ -11,9 +11,15 @@
 
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib_l4t.sh
+source "${SCRIPT_DIR}/lib_l4t.sh"
+
 SCRIPT_NAME="$(basename "$0")"
 MODE=""
 L4T_DIR="${L4T_DIR:-}"
+TARGET_RELEASE=""
+SEARCH_ROOTS=()
 BOARD="jetson-orin-nano-devkit"
 STORAGE_DEV="nvme0n1"
 UDISKS_WAS_ACTIVE=0
@@ -28,7 +34,9 @@ usage() {
   restore                将 images/ 中的备份恢复至同型号、容量 >= 源盘的 Jetson
 
 选项:
-  --l4t-dir <PATH>       Linux_for_Tegra 路径（默认自动查找 ~/nvidia/nvidia_sdk/*/Linux_for_Tegra）
+  --l4t-dir <PATH>       显式指定 Linux_for_Tegra 路径（省略时自动全盘常见目录及挂载盘搜索）
+  --release <VER>        存在多个 Linux_for_Tegra 时按 L4T 版本自动匹配（如 36.5.0）
+  --search-root <DIR>    追加自动搜索根目录（可多次指定，例如外接硬盘挂载点）
   --board <NAME>         板级配置名（默认: ${BOARD}）
                            Orin NX / Orin Nano 官板: jetson-orin-nano-devkit
                            Xavier NX (eMMC):        jetson-xavier-nx-devkit-emmc
@@ -53,25 +61,6 @@ cleanup() {
   fi
 }
 trap cleanup EXIT
-
-detect_l4t_dir() {
-  if [ -n "${L4T_DIR}" ]; then
-    return
-  fi
-  local candidate
-  local home_dir="${HOME}"
-  if [ -n "${SUDO_USER:-}" ]; then
-    home_dir="$(getent passwd "${SUDO_USER}" | cut -d: -f6)"
-  fi
-  for candidate in \
-    "${PWD}/Linux_for_Tegra" \
-    "${home_dir}"/nvidia/nvidia_sdk/*/Linux_for_Tegra; do
-    if [ -f "${candidate}/tools/backup_restore/l4t_backup_restore.sh" ]; then
-      L4T_DIR="${candidate}"
-      return
-    fi
-  done
-}
 
 check_recovery_usb() {
   log_info "检查 USB 恢复模式连接..."
@@ -120,6 +109,14 @@ while [ $# -gt 0 ]; do
       L4T_DIR="$2"
       shift 2
       ;;
+    --release)
+      TARGET_RELEASE="$2"
+      shift 2
+      ;;
+    --search-root)
+      SEARCH_ROOTS+=("$2")
+      shift 2
+      ;;
     --board)
       BOARD="$2"
       shift 2
@@ -145,11 +142,7 @@ if [ "$(id -u)" -ne 0 ]; then
   exit 1
 fi
 
-detect_l4t_dir
-if [ -z "${L4T_DIR}" ] || [ ! -x "${L4T_DIR}/tools/backup_restore/l4t_backup_restore.sh" ]; then
-  log_err "未找到有效的 Linux_for_Tegra 目录，请通过 --l4t-dir 指定。"
-  exit 1
-fi
+l4t_auto_select "tools/backup_restore/l4t_backup_restore.sh" "${TARGET_RELEASE}" 4 "${SEARCH_ROOTS[@]}"
 
 if [ ! -f "${L4T_DIR}/${BOARD}.conf" ]; then
   log_err "板级配置 ${L4T_DIR}/${BOARD}.conf 不存在，请检查 --board 参数。"

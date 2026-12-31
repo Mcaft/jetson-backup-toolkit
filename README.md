@@ -15,6 +15,8 @@
 ├── README.md                              # 项目说明与快速上手
 ├── LICENSE                                # MIT License
 ├── scripts/
+│   ├── lib_l4t.sh                         # 公共库：自动查找本机/外接盘 Linux_for_Tegra 并识别版本
+│   ├── jetson_find_l4t.sh                 # 一键扫描本机与挂载盘中的所有 Linux_for_Tegra
 │   ├── jetson_prepare_bsp.sh              # 自动下载并配置指定版本 L4T (Linux_for_Tegra)
 │   ├── jetson_backup.sh                   # 官方 l4t_backup_restore.sh 整机备份/同机型恢复封装
 │   ├── jetson_cross_restore.sh            # 跨机型 / 跨容量流式灌装脚本（零宿主机额外大空间）
@@ -38,16 +40,25 @@
 
 ## 快速上手
 
-### 0. 准备宿主机 L4T 环境（如尚未下载 `Linux_for_Tegra`）
+### 0. 自动查找或准备宿主机 `Linux_for_Tegra`
 
-先在源 Jetson 上执行 `cat /etc/nv_tegra_release` 查看 L4T 版本号（例如 `R36, REVISION: 5.0` 对应 JetPack 6.2.2），然后在 Ubuntu 宿主机运行：
+先检查本机或已挂载外接硬盘上是否已有 `Linux_for_Tegra`：
 
 ```bash
 chmod +x scripts/*.sh
+./scripts/jetson_find_l4t.sh
+```
+
+它会自动扫描当前目录、`~/nvidia`（含 `nvidia_sdk`）、`$HOME`、`/opt`、`/mnt`、`/media`，并列出每个目录的 **L4T 版本、rootfs 状态以及是否已有备份镜像**（也支持 `--deep` 深度扫描、`--search-root <目录>` 指定外接盘、`--release 36.5.0 --path-only` 输出路径）。
+
+如果本机尚未下载，可先在源 Jetson 上执行 `cat /etc/nv_tegra_release` 查看 L4T 版本号（例如 `R36, REVISION: 5.0` 对应 JetPack 6.2.2），然后在 Ubuntu 宿主机运行：
+
+```bash
 sudo ./scripts/jetson_prepare_bsp.sh --release 36.5.0 --dest ~/nvidia/L4T_R36.5.0
 ```
 
-> 宿主机目录路径务必使用**纯英文且不含空格**的路径，并位于 **`ext4`** 分区上（不要放在中文目录或 NTFS/exFAT 移动硬盘里）。
+> 宿主机目录路径务必使用**纯英文且不含空格**的路径，并位于 **`ext4`** 分区上（不要放在中文目录或 NTFS/exFAT 移动硬盘里）。  
+> 下方 `jetson_backup.sh` 与 `jetson_cross_restore.sh` 均已内置自动查找，**省略 `--l4t-dir` 时会自动定位**（若发现多个版本可加 `--release 36.5.0` 或交互选择）。
 
 ---
 
